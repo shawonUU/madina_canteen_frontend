@@ -1,4 +1,4 @@
-import type { Employee } from "./types";
+// import type { Employee } from "./types";
 
 export const extractArray = <T,>(value: any): T[] => {
     let current = value;
@@ -82,22 +82,22 @@ export const todayISO = () => {
     return `${year}-${month}-${day}`;
 };
 
-export const getEmployeeName = (employee?: Employee | null, employeeId?: number) => {
-    if (!employee) return employeeId ? `Employee #${employeeId}` : "—";
+// export const getEmployeeName = (employee?: Employee | null, employeeId?: number) => {
+//     if (!employee) return employeeId ? `Employee #${employeeId}` : "—";
 
-    if (employee.name) return employee.name;
-    if (employee.employee_name) return employee.employee_name;
+//     if (employee.name) return employee.name;
+//     if (employee.employee_name) return employee.employee_name;
 
-    const fullName = [employee.first_name, employee.last_name]
-        .filter(Boolean)
-        .join(" ");
+//     const fullName = [employee.first_name, employee.last_name]
+//         .filter(Boolean)
+//         .join(" ");
 
-    return fullName || `Employee #${employee.id}`;
-};
+//     return fullName || `Employee #${employee.id}`;
+// };
 
-export const getEmployeeCode = (employee?: Employee | null, employeeId?: number) => {
-    return employee?.employee_code || (employeeId ? `ID: ${employeeId}` : "—");
-};
+// export const getEmployeeCode = (employee?: Employee | null, employeeId?: number) => {
+//     return employee?.employee_code || (employeeId ? `ID: ${employeeId}` : "—");
+// };
 
 export const inputClass = "w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100";
 

@@ -12,11 +12,11 @@ const assetManagementRoutes = [
         element: <PublicAssetTracking />,
     },
     {
-        path: "/asset-management/asset-operations/qr-code-barcode",
+        path: "/asset-management/qr-code-barcode",
         element: <ProtectedRoute roles={["admin"]}><AssetCodeScanner /></ProtectedRoute>,
     },
     {
-        path: "/asset-management/configurations/vehicle-lists",
+        path: "/asset-management/vehicle-lists",
         element: <ProtectedRoute roles={["admin"]}><VehicleLists /></ProtectedRoute>,
     },
     {
@@ -24,11 +24,11 @@ const assetManagementRoutes = [
         element: <ProtectedRoute roles={["admin"]}><Assets /></ProtectedRoute>,
     },
     {
-        path: "/asset-management/asset-operations/asset-assignment",
+        path: "/asset-management/asset-assignments",
         element: <ProtectedRoute roles={["admin"]}><AssetAssignments /></ProtectedRoute>,
     },
     {
-        path: "/asset-management/asset-operations/asset-return",
+        path: "/asset-management/asset-returns",
         element: <ProtectedRoute roles={["admin"]}><AssetReturns /></ProtectedRoute>,
     },
 ];

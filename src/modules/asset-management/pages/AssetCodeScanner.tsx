@@ -14,7 +14,7 @@ export default function AssetCodeScannerPage() {
     const stop=()=>{
         controlsRef.current?.stop();
         controlsRef.current=null;
-        readerRef.current?.reset();
+        // readerRef.current?.reset();
         readerRef.current=null;
         if(videoRef.current?.srcObject){
             (videoRef.current.srcObject as MediaStream).getTracks().forEach(track=>track.stop());
