@@ -10,6 +10,7 @@ import Reception from "../../modules/reception/routes";
 import Approval from "../../modules/approval/routes";
 import meeting from "../../modules/meeting/routes";
 import support from "../../modules/support/routes";
+import assetManagementRoutes from "../../modules/asset-management/routes";
 
 
 export const routes = [
@@ -35,6 +36,7 @@ export const routes = [
     ...Reception,
     ...meeting,
     ...support,
+    ...assetManagementRoutes,
 
 ];
 
