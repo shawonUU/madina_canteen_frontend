@@ -4,12 +4,18 @@ export type AssignmentStatus = "Assigned" | "Returned" | "Cancelled";
 export type ReturnCondition = "Good" | "Damaged" | "Needs Repair";
 export type VehiclePosition = "Front-Left" | "Front-Right" | "Rear-Left" | "Rear-Right";
 
+export interface AssetCategory { id:number; name:string; code:string; description?:string|null; is_active:boolean; assets_count?:number; }
+
+export interface AssignmentType { id:number; name:string; code:string; target_type:string; fields:Array<{key:string;label:string;type:string;required?:boolean;options?:string[]}>; allow_multiple:boolean; }
+
 export interface Asset {
     id: number;
     code: string;
     public_token?: string | null;
     public_url?: string | null;
     name: string;
+    category_id?: number | null;
+    category?: AssetCategory | null;
     brand?: string | null;
     model?: string | null;
     serial_number?: string | null;
@@ -47,7 +53,12 @@ export interface AssetAssignment {
     code: string;
     asset_id: number;
     asset?: Asset;
-    vehicle_id: number;
+    vehicle_id?: number | null;
+    assignment_type?: AssignmentType | null;
+    assigned_to_type?: string;
+    assigned_to_id?: number | null;
+    assigned_to_name?: string;
+    field_values?: Record<string, any>;
     vehicle?: VehicleList;
     assigned_date: string;
     expected_return_date?: string | null;
@@ -66,5 +77,7 @@ export interface AssetHistoryEvent {
     event_date: string;
     description?: string | null;
     vehicle?: VehicleList | null;
+    assigned_to?: {type:string;id?:number|null;name?:string|null};
+    field_values?: Record<string,any>;
     details?: Record<string, any>;
 }

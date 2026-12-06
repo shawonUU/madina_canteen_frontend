@@ -4,10 +4,10 @@ import api from "../../../services/api";
 import AssetPageLayout from "../components/AssetPageLayout";
 import AssetModal from "../components/AssetModal";
 import { extractArray, extractObject, formatDate, getErrorMessage, inputClass, labelClass, statusClass } from "../helpers";
-import type { Asset } from "../types";
+import type { Asset, AssetCategory } from "../types";
 
 const blank = {
-    name: "", brand: "", model: "", serial_number: "",
+    name: "", category_id: "", brand: "", model: "", serial_number: "",
     purchase_date: new Date().toISOString().slice(0, 10), purchase_price: "0",
     supplier_name: "", invoice_number: "", warranty_expiry_date: "",
     image: "", description: "", remarks: "",
@@ -17,10 +17,12 @@ const money = (value: string | number) => Number(value || 0).toLocaleString("en-
 
 export default function AssetsPage() {
     const [assets, setAssets] = useState<Asset[]>([]);
+    const [categories, setCategories] = useState<AssetCategory[]>([]);
     const [loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
     const [search, setSearch] = useState("");
     const [status, setStatus] = useState("");
+    const [categoryFilter, setCategoryFilter] = useState("");
     const [modalOpen, setModalOpen] = useState(false);
     const [editId, setEditId] = useState<number | null>(null);
     const [form, setForm] = useState({ ...blank });
@@ -32,7 +34,11 @@ export default function AssetsPage() {
     const load = async () => {
         setLoading(true);
         try {
-            const response = await api.get("/asset-management/assets", { params: { per_page: 100, ...(search ? { search } : {}), ...(status ? { status } : {}) } });
+            const [response, categoryResponse] = await Promise.all([
+                api.get("/asset-management/assets", { params: { per_page: 100, ...(search ? { search } : {}), ...(status ? { status } : {}), ...(categoryFilter ? { category_id: categoryFilter } : {}) } }),
+                api.get("/asset-management/asset-categories", { params: { per_page: 200, active_only: true } }),
+            ]);
+            setCategories(extractArray<AssetCategory>(categoryResponse.data));
             setAssets(extractArray<Asset>(response.data));
         } catch (error) {
             console.error(error);
@@ -43,13 +49,13 @@ export default function AssetsPage() {
     useEffect(() => {
         const timer = window.setTimeout(load, 250);
         return () => window.clearTimeout(timer);
-    }, [search, status]);
+    }, [search, status, categoryFilter]);
 
     const openCreate = () => { setEditId(null); setForm({ ...blank }); setModalOpen(true); };
     const openEdit = (asset: Asset) => {
         setEditId(asset.id);
         setForm({
-            name: asset.name || "", brand: asset.brand || "", model: asset.model || "",
+            name: asset.name || "", category_id: asset.category_id ? String(asset.category_id) : "", brand: asset.brand || "", model: asset.model || "",
             serial_number: asset.serial_number || "", purchase_date: asset.purchase_date?.slice(0, 10) || "",
             purchase_price: String(asset.purchase_price ?? 0), supplier_name: asset.supplier_name || "",
             invoice_number: asset.invoice_number || "", warranty_expiry_date: asset.warranty_expiry_date?.slice(0, 10) || "",
@@ -62,7 +68,7 @@ export default function AssetsPage() {
         event.preventDefault();
         setSaving(true);
         const payload = {
-            ...form, name: form.name.trim(), purchase_price: Number(form.purchase_price || 0),
+            ...form, name: form.name.trim(), category_id: form.category_id ? Number(form.category_id) : null, purchase_price: Number(form.purchase_price || 0),
             brand: form.brand || null, model: form.model || null, serial_number: form.serial_number || null,
             supplier_name: form.supplier_name || null, invoice_number: form.invoice_number || null,
             warranty_expiry_date: form.warranty_expiry_date || null, image: form.image || null,
@@ -111,16 +117,17 @@ export default function AssetsPage() {
                     <div><h2 className="font-black text-slate-800">Assets</h2><p className="text-xs text-slate-500">{assets.length} record(s)</p></div>
                     <div className="flex flex-col gap-2 sm:flex-row">
                         <div className="relative sm:w-64"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><input className={`${inputClass} pl-9`} placeholder="Search assets..." value={search} onChange={e=>setSearch(e.target.value)}/></div>
+                        <select className={inputClass} value={categoryFilter} onChange={e=>setCategoryFilter(e.target.value)}><option value="">All Categories</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select>
                         <select className={inputClass} value={status} onChange={e=>setStatus(e.target.value)}><option value="">All Status</option>{["Available","Assigned","Damaged","Maintenance","Disposed"].map(x=><option key={x}>{x}</option>)}</select>
                         <button onClick={load} className="rounded-xl border px-3 py-2 text-sm"><RefreshCw size={16}/></button>
                     </div>
                 </div>
                 {loading ? <div className="p-12 text-center text-slate-500">Loading assets...</div> : assets.length === 0 ? <div className="p-12 text-center text-slate-500">No assets found.</div> :
                     <div className="overflow-x-auto"><table className="w-full min-w-[1050px] text-left text-sm">
-                        <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>{["Asset","Serial Number","Purchase Date","Purchase Price","Status","Codes","Actions"].map(x=><th className="px-4 py-3" key={x}>{x}</th>)}</tr></thead>
+                        <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>{["Asset","Category","Serial Number","Purchase Date","Purchase Price","Status","Codes","Actions"].map(x=><th className="px-4 py-3" key={x}>{x}</th>)}</tr></thead>
                         <tbody className="divide-y divide-slate-100">{assets.map(asset=><tr key={asset.id} className="hover:bg-slate-50">
                             <td className="px-4 py-3"><div className="font-bold text-slate-800">{asset.name}</div><div className="text-xs text-slate-500">{asset.code} · {[asset.brand,asset.model].filter(Boolean).join(" ")}</div></td>
-                            <td className="px-4 py-3">{asset.serial_number || "—"}</td><td className="px-4 py-3">{formatDate(asset.purchase_date)}</td><td className="px-4 py-3">{money(asset.purchase_price)}</td>
+                            <td className="px-4 py-3">{asset.category?.name || "Uncategorized"}</td><td className="px-4 py-3">{asset.serial_number || "—"}</td><td className="px-4 py-3">{formatDate(asset.purchase_date)}</td><td className="px-4 py-3">{money(asset.purchase_price)}</td>
                             <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${statusClass(asset.status)}`}>{asset.status}</span></td>
                             <td className="px-4 py-3"><div className="flex gap-2"><button title="Barcode" onClick={()=>openCode(asset,"barcode")} className="rounded-lg bg-slate-100 p-2"><Barcode size={17}/></button><button title="QR Code" onClick={()=>openCode(asset,"qr-code")} className="rounded-lg bg-indigo-50 p-2 text-indigo-600"><QrCode size={17}/></button></div></td>
                             <td className="px-4 py-3"><div className="flex justify-end gap-2"><button onClick={()=>openEdit(asset)} className="rounded-lg bg-blue-50 p-2 text-blue-600"><Edit size={16}/></button><button onClick={()=>remove(asset)} className="rounded-lg bg-rose-50 p-2 text-rose-600"><Trash2 size={16}/></button></div></td>
@@ -132,6 +139,7 @@ export default function AssetsPage() {
                 footer={<><button onClick={()=>setModalOpen(false)} className="rounded-xl border px-4 py-2.5 text-sm">Cancel</button><button form="asset-form" type="submit" disabled={saving} className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white">{saving?"Saving...":editId?"Update Asset":"Save Asset"}</button></>}>
                 <form id="asset-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     <div><label className={labelClass}>Asset Name *</label><input required className={inputClass} value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></div>
+                    <div><label className={labelClass}>Category</label><select className={inputClass} value={form.category_id} onChange={e=>setForm({...form,category_id:e.target.value})}><option value="">Select category</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
                     <div><label className={labelClass}>Brand</label><input className={inputClass} value={form.brand} onChange={e=>setForm({...form,brand:e.target.value})}/></div>
                     <div><label className={labelClass}>Model</label><input className={inputClass} value={form.model} onChange={e=>setForm({...form,model:e.target.value})}/></div>
                     <div><label className={labelClass}>Serial Number</label><input className={inputClass} value={form.serial_number} onChange={e=>setForm({...form,serial_number:e.target.value})}/></div>

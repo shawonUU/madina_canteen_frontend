@@ -7,7 +7,7 @@ import type { Asset, AssetHistoryEvent, VehicleList } from "../types";
 
 interface TrackingData {
     asset: Asset;
-    current_assignments: Array<{id:number;code:string;assigned_date:string;expected_return_date?:string|null;position?:string|null;vehicle?:VehicleList|null}>;
+    current_assignments: Array<{id:number;code:string;assigned_date:string;expected_return_date?:string|null;position?:string|null;assigned_to_type?:string;assigned_to_id?:number|null;assigned_to_name?:string;field_values?:Record<string,any>;vehicle?:VehicleList|null}>;
     history: AssetHistoryEvent[];
 }
 
@@ -49,7 +49,7 @@ export default function PublicAssetTrackingPage(){
 
             <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
                 <div className="mb-5 flex items-center gap-2"><Truck className="text-indigo-600" size={20}/><h2 className="text-lg font-black">Current Assignment</h2></div>
-                {data.current_assignments.length===0?<p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">This asset is not currently assigned to a vehicle.</p>:<div className="grid gap-3 sm:grid-cols-2">{data.current_assignments.map(item=><div key={item.id} className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-4"><div className="font-bold">{item.vehicle?.name||"Vehicle"}</div><div className="text-sm text-slate-600">{item.vehicle?.registration_number||"Registration not recorded"}</div><div className="mt-2 text-xs text-slate-500">Assigned {formatDate(item.assigned_date)} · Expected return {formatDate(item.expected_return_date)}</div>{item.position&&<div className="mt-1 text-xs text-slate-500">Position: {item.position}</div>}</div>)}</div>}
+                {data.current_assignments.length===0?<p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">This asset is not currently assigned.</p>:<div className="grid gap-3 sm:grid-cols-2">{data.current_assignments.map(item=><div key={item.id} className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-4"><div className="font-bold">{item.assigned_to_name||item.vehicle?.name||"Assigned target"}</div><div className="text-sm capitalize text-slate-600">{item.assigned_to_type||"vehicle"}{item.assigned_to_id?` · ID ${item.assigned_to_id}`:""}</div><div className="mt-2 text-xs text-slate-500">Assigned {formatDate(item.assigned_date)} · Expected return {formatDate(item.expected_return_date)}</div>{item.position&&<div className="mt-1 text-xs text-slate-500">Position: {item.position}</div>}</div>)}</div>}
             </section>
 
             <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
@@ -59,7 +59,7 @@ export default function PublicAssetTrackingPage(){
                         const Icon=event.event_type==="purchased"?Package:event.event_type==="assigned"?Truck:RotateCcw;
                         return <div key={event.id} className={`relative ${index===data.history.length-1?"pb-0":"pb-7"}`}>
                             <div className="absolute -left-[37px] flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-indigo-100 text-indigo-700 shadow-sm"><Icon size={15}/></div>
-                            <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between"><div><h3 className="font-bold">{event.event_title}</h3><p className="mt-1 text-sm text-slate-600">{event.description||"—"}</p>{event.vehicle&&<div className="mt-2 text-sm text-slate-700"><span className="font-semibold">{event.vehicle.name}</span>{event.vehicle.registration_number?` · ${event.vehicle.registration_number}`:""}</div>}</div><div className="flex shrink-0 items-center gap-1 text-xs text-slate-400"><CalendarDays size={13}/>{formatDate(event.event_date)}</div></div>
+                            <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between"><div><h3 className="font-bold">{event.event_title}</h3><p className="mt-1 text-sm text-slate-600">{event.description||"—"}</p>{(event.assigned_to?.name||event.vehicle)&&<div className="mt-2 text-sm text-slate-700"><span className="font-semibold">{event.assigned_to?.name||event.vehicle?.name}</span>{event.assigned_to?.type?` · ${event.assigned_to.type}`:""}{event.vehicle?.registration_number?` · ${event.vehicle.registration_number}`:""}</div>}{event.field_values&&Object.keys(event.field_values).length>0&&<div className="mt-2 space-y-1 text-xs text-slate-500">{Object.entries(event.field_values).map(([key,value])=><div key={key}>{key.replace(/_/g," ")}: {String(value)}</div>)}</div>}</div><div className="flex shrink-0 items-center gap-1 text-xs text-slate-400"><CalendarDays size={13}/>{formatDate(event.event_date)}</div></div>
                             {event.details?.assignment_code&&<div className="mt-2 text-xs text-slate-400">Reference: {event.details.assignment_code}</div>}
                             {event.details?.return_condition&&<div className="mt-1 text-xs text-slate-500">Return condition: {event.details.return_condition}</div>}
                         </div>;
