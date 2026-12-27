@@ -139,7 +139,7 @@ export default function Register() {
                     font-bold
                     mb-5
                     ">
-                        Madina ERP
+                        Madina Support
                     </h1>
 
 
@@ -224,7 +224,7 @@ export default function Register() {
                         text-gray-500
                         mt-1
                         ">
-                            Register to access ERP system
+                            Register to Access Madina Support System
                         </p>
 
 

@@ -243,7 +243,7 @@ export default function SideNav({
                     <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-indigo-500 text-white">
                         <Building2 size={21} aria-hidden="true" />
                     </div>
-                    <h1 className="truncate text-lg font-semibold tracking-tight">Madina ERP</h1>
+                    <h1 className="truncate text-lg font-semibold tracking-tight">Madina Support</h1>
                     <button
                         type="button"
                         aria-label="Close sidebar"

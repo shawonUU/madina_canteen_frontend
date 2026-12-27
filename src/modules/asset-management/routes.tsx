@@ -1,5 +1,7 @@
 import ProtectedRoute from "../../app/router/ProtectedRoute";
 import AssetCategories from "../asset-management/pages/AssetCategories";
+import AssetSubCategories from "../asset-management/pages/AssetSubCategories";
+import AssetGroups from "../asset-management/pages/AssetGroups";
 import AssignmentTypes from "../asset-management/pages/AssignmentTypes";
 import Assets from "../asset-management/pages/Assets";
 import AssetAssignments from "../asset-management/pages/AssetAssignments";
@@ -17,15 +19,19 @@ const assetManagementRoutes = [
         element: <ProtectedRoute roles={["admin"]}><AssetCodeScanner /></ProtectedRoute>,
     },
     {
-        path: "/asset-management/assignment-types",
-        element: <ProtectedRoute roles={["admin"]}><AssignmentTypes /></ProtectedRoute>,
-    },
-    {
-        path: "/asset-management/asset-categories",
+        path: "/asset-management/configurations/asset-categories",
         element: <ProtectedRoute roles={["admin"]}><AssetCategories /></ProtectedRoute>,
     },
     {
-        path: "/asset-management/asset-list",
+        path: "/asset-management/configurations/asset-sub-categories",
+        element: <ProtectedRoute roles={["admin"]}><AssetSubCategories /></ProtectedRoute>,
+    },
+    {
+        path: "/asset-management/configurations/asset-groups",
+        element: <ProtectedRoute roles={["admin"]}><AssetGroups /></ProtectedRoute>,
+    },
+    {
+        path: "/asset-management/configurations/asset-list",
         element: <ProtectedRoute roles={["admin"]}><Assets /></ProtectedRoute>,
     },
     {

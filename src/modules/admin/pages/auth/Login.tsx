@@ -913,7 +913,7 @@ export default function Login() {
                 <section className="login-section">
                     <div className="brand">
                         <div className="brand-icon">M</div>
-                        <div className="brand-name">MADINA ERP</div>
+                        <div className="brand-name">MADINA SUPPORT</div>
                     </div>
 
                     <h1 className="heading">
@@ -1023,7 +1023,7 @@ export default function Login() {
                             size={14}
                             style={{ verticalAlign: "middle", marginRight: 5 }}
                         />
-                        Secure access to Madina ERP
+                        Secure access to Madina Support
                     </div>
                 </section>
 
@@ -1054,7 +1054,7 @@ export default function Login() {
                     </div>
 
                     <div className="scene-label">
-                        MADINA ERP · BUSINESS MANAGEMENT
+                        MADINA SUPPORT · BUSINESS MANAGEMENT
                     </div>
                 </section>
             </main>

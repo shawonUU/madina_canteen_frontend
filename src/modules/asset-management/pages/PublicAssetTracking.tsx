@@ -1,72 +1,573 @@
+
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { Activity, CalendarDays, Package, RotateCcw, Truck } from "lucide-react";
+import { Printer, Package } from "lucide-react";
 import api from "../../../services/api";
 import { formatDate, statusClass } from "../helpers";
-import type { Asset, AssetHistoryEvent, VehicleList } from "../types";
+import type { Asset, AssetHistoryEvent } from "../types";
 
 interface TrackingData {
-    asset: Asset;
-    current_assignments: Array<{id:number;code:string;assigned_date:string;expected_return_date?:string|null;position?:string|null;assigned_to_type?:string;assigned_to_id?:number|null;assigned_to_name?:string;field_values?:Record<string,any>;vehicle?:VehicleList|null}>;
+    asset: Asset & {
+        supplier_name?: string | null;
+        invoice_number?: string | null;
+    };
+    current_assignments: Array<{
+        id: number;
+        code: string;
+        assignment_type?: string;
+        assigned_date: string;
+        expected_return_date?: string | null;
+        position?: string | null;
+        assigned_to_type?: string;
+        assigned_to_id?: number | null;
+        assigned_to_name?: string | null;
+        assigned_to?: {
+            type?: string;
+            id?: number | null;
+            name?: string | null;
+            code?: string | null;
+        } | null;
+        field_values?: Record<string, unknown>;
+        vehicle?: null | {
+            name?: string;
+            registration_number?: string;
+        };
+    }>;
     history: AssetHistoryEvent[];
 }
 
-export default function PublicAssetTrackingPage(){
-    const {token}=useParams();
-    const [data,setData]=useState<TrackingData|null>(null);
-    const [loading,setLoading]=useState(true);
-    const [error,setError]=useState("");
+const show = (value?: string | number | null) =>
+    value === null || value === undefined || value === ""
+        ? "—"
+        : String(value);
 
-    useEffect(()=>{
-        let active=true;
-        api.get(`/asset-tracking/${token}`).then(response=>{
-            if(active)setData(response.data?.data||null);
-        }).catch(e=>{
-            if(active)setError(e?.response?.status===404?"Asset tracking link is invalid or unavailable.":"Unable to load asset history. Please try again later.");
-        }).finally(()=>{if(active)setLoading(false);});
-        return()=>{active=false;};
-    },[token]);
+const formatAssignmentType = (value?: string | null) => {
+    if (!value) return "—";
 
-    if(loading)return <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">Loading asset history...</div>;
-    if(error||!data)return <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4"><div className="w-full max-w-md rounded-2xl border bg-white p-8 text-center"><Package className="mx-auto text-slate-400" size={38}/><h1 className="mt-3 text-xl font-black text-slate-800">Asset Not Found</h1><p className="mt-2 text-sm text-slate-500">{error||"No tracking information found."}</p></div></div>;
+    return value
+        .replace(/_/g, " ")
+        .replace(/\b\w/g, char => char.toUpperCase());
+};
 
-    const asset=data.asset;
-    return <main className="min-h-screen bg-slate-50 px-3 py-8 text-slate-800 sm:px-6">
-        <div className="mx-auto max-w-4xl">
-            <header className="mb-6 flex items-center justify-between"><div><div className="text-xs font-bold uppercase tracking-[.2em] text-indigo-600">Madina Maritime</div><h1 className="mt-1 text-2xl font-black sm:text-3xl">Asset Tracking</h1></div><div className="rounded-xl bg-white p-3 text-indigo-600 shadow-sm"><Package size={26}/></div></header>
-            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-start sm:justify-between sm:p-7">
-                    <div><div className="text-xs font-bold uppercase tracking-wide text-slate-400">{asset.code}</div><h2 className="mt-1 text-2xl font-black">{asset.name}</h2><p className="mt-1 text-sm text-slate-500">{[asset.brand,asset.model].filter(Boolean).join(" · ")||"Asset record"}</p></div>
-                    <span className={`w-fit rounded-full px-3 py-1.5 text-xs font-bold ${statusClass(asset.status)}`}>{asset.status}</span>
+export default function PublicAssetTrackingPage() {
+    const { token } = useParams();
+    const [data, setData] = useState<TrackingData | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
+    useEffect(() => {
+        let active = true;
+
+        api.get(`/asset-tracking/${token}`)
+            .then(response => {
+                if (active) {
+                    setData(response.data?.data || null);
+                }
+            })
+            .catch(e => {
+                if (active) {
+                    setError(
+                        e?.response?.status === 404
+                            ? "This asset tracking link is invalid or unavailable."
+                            : "Unable to load asset information. Please try again later."
+                    );
+                }
+            })
+            .finally(() => {
+                if (active) setLoading(false);
+            });
+
+        return () => {
+            active = false;
+        };
+    }, [token]);
+
+    if (loading) {
+        return (
+            <div className="flex min-h-screen items-center justify-center bg-slate-100">
+                <div className="text-center">
+                    <Package size={30} className="mx-auto text-slate-500" />
+                    <p className="mt-3 text-sm font-medium text-slate-600">
+                        Loading asset report...
+                    </p>
                 </div>
-                <div className="grid grid-cols-1 gap-4 border-t border-slate-100 bg-slate-50/70 p-5 sm:grid-cols-3 sm:p-7">
-                    <div><div className="text-xs text-slate-400">Serial Number</div><div className="mt-1 font-semibold">{asset.serial_number||"—"}</div></div>
-                    <div><div className="text-xs text-slate-400">Purchase Date</div><div className="mt-1 font-semibold">{formatDate(asset.purchase_date)}</div></div>
-                    <div><div className="text-xs text-slate-400">Warranty Expiry</div><div className="mt-1 font-semibold">{formatDate(asset.warranty_expiry_date)}</div></div>
+            </div>
+        );
+    }
+
+    if (error || !data) {
+        return (
+            <div className="flex min-h-screen items-center justify-center bg-slate-100 p-4">
+                <div className="w-full max-w-md border border-slate-300 bg-white p-8 text-center">
+                    <Package size={35} className="mx-auto text-slate-400" />
+                    <h1 className="mt-3 text-lg font-bold text-slate-800">
+                        Asset Record Not Found
+                    </h1>
+                    <p className="mt-2 text-sm text-slate-500">
+                        {error || "No tracking information found."}
+                    </p>
                 </div>
-                {asset.description&&<div className="border-t border-slate-100 px-5 py-4 text-sm text-slate-600 sm:px-7">{asset.description}</div>}
-            </section>
+            </div>
+        );
+    }
 
-            <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
-                <div className="mb-5 flex items-center gap-2"><Truck className="text-indigo-600" size={20}/><h2 className="text-lg font-black">Current Assignment</h2></div>
-                {data.current_assignments.length===0?<p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">This asset is not currently assigned.</p>:<div className="grid gap-3 sm:grid-cols-2">{data.current_assignments.map(item=><div key={item.id} className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-4"><div className="font-bold">{item.assigned_to_name||item.vehicle?.name||"Assigned target"}</div><div className="text-sm capitalize text-slate-600">{item.assigned_to_type||"vehicle"}{item.assigned_to_id?` · ID ${item.assigned_to_id}`:""}</div><div className="mt-2 text-xs text-slate-500">Assigned {formatDate(item.assigned_date)} · Expected return {formatDate(item.expected_return_date)}</div>{item.position&&<div className="mt-1 text-xs text-slate-500">Position: {item.position}</div>}</div>)}</div>}
-            </section>
+    const asset = data.asset;
+    const assignments = data.current_assignments || [];
 
-            <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
-                <div className="mb-6 flex items-center gap-2"><Activity className="text-indigo-600" size={20}/><h2 className="text-lg font-black">Complete Asset History</h2></div>
-                {data.history.length===0?<p className="text-sm text-slate-500">No history available.</p>:<div className="relative ml-2 border-l-2 border-slate-200 pl-6">
-                    {data.history.map((event,index)=>{
-                        const Icon=event.event_type==="purchased"?Package:event.event_type==="assigned"?Truck:RotateCcw;
-                        return <div key={event.id} className={`relative ${index===data.history.length-1?"pb-0":"pb-7"}`}>
-                            <div className="absolute -left-[37px] flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-indigo-100 text-indigo-700 shadow-sm"><Icon size={15}/></div>
-                            <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between"><div><h3 className="font-bold">{event.event_title}</h3><p className="mt-1 text-sm text-slate-600">{event.description||"—"}</p>{(event.assigned_to?.name||event.vehicle)&&<div className="mt-2 text-sm text-slate-700"><span className="font-semibold">{event.assigned_to?.name||event.vehicle?.name}</span>{event.assigned_to?.type?` · ${event.assigned_to.type}`:""}{event.vehicle?.registration_number?` · ${event.vehicle.registration_number}`:""}</div>}{event.field_values&&Object.keys(event.field_values).length>0&&<div className="mt-2 space-y-1 text-xs text-slate-500">{Object.entries(event.field_values).map(([key,value])=><div key={key}>{key.replace(/_/g," ")}: {String(value)}</div>)}</div>}</div><div className="flex shrink-0 items-center gap-1 text-xs text-slate-400"><CalendarDays size={13}/>{formatDate(event.event_date)}</div></div>
-                            {event.details?.assignment_code&&<div className="mt-2 text-xs text-slate-400">Reference: {event.details.assignment_code}</div>}
-                            {event.details?.return_condition&&<div className="mt-1 text-xs text-slate-500">Return condition: {event.details.return_condition}</div>}
-                        </div>;
-                    })}
-                </div>}
-            </section>
-            <footer className="py-6 text-center text-xs text-slate-400">Public asset record · Madina Maritime</footer>
+    // Only assignment and return events are displayed.
+    const history = (data.history || []).filter(
+        event =>
+            event.event_type === "assigned" ||
+            event.event_type === "returned"
+    );
+
+    const currentLocation = assignments.length
+        ? assignments
+            .map(item =>
+                item.assigned_to_name ||
+                item.assigned_to?.name ||
+                item.vehicle?.name ||
+                "Assigned target"
+            )
+            .join(", ")
+        : "Available / Not Assigned";
+
+    return (
+        <main className="min-h-screen bg-slate-100 px-3 py-6 sm:px-6">
+            <style>{`
+                @page {
+                    size: A4;
+                    margin: 12mm;
+                }
+
+                @media print {
+                    html, body {
+                        background: #fff !important;
+                        color: #000 !important;
+                        font-size: 10pt !important;
+                        -webkit-print-color-adjust: exact;
+                        print-color-adjust: exact;
+                    }
+
+                    .no-print {
+                        display: none !important;
+                    }
+
+                    .report-container {
+                        width: 100% !important;
+                        max-width: none !important;
+                        margin: 0 !important;
+                        padding: 0 !important;
+                        border: 0 !important;
+                        border-radius: 0 !important;
+                        box-shadow: none !important;
+                    }
+
+                    .report-section {
+                        margin-top: 16px !important;
+                        break-inside: auto;
+                    }
+
+                    .report-table {
+                        width: 100% !important;
+                        border-collapse: collapse !important;
+                    }
+
+                    .report-table tr {
+                        break-inside: avoid;
+                    }
+
+                    .report-table th,
+                    .report-table td {
+                        color: #000 !important;
+                        background: #fff !important;
+                        border: 1px solid #777 !important;
+                        padding: 6px 8px !important;
+                    }
+
+                    .report-heading {
+                        background: #fff !important;
+                        color: #000 !important;
+                        border-bottom: 2px solid #000 !important;
+                    }
+
+                    .report-subheading th {
+                        background: #eee !important;
+                        color: #000 !important;
+                    }
+
+                    .report-status {
+                        color: #000 !important;
+                        background: #fff !important;
+                        border: 1px solid #555 !important;
+                    }
+
+                    .report-footer {
+                        border-top: 1px solid #777 !important;
+                        color: #000 !important;
+                    }
+                }
+            `}</style>
+
+            <div className="report-container mx-auto max-w-5xl rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+
+                {/* Report Header */}
+                <header className="report-heading flex flex-col justify-between gap-4 border-b-2 border-slate-800 pb-5 sm:flex-row sm:items-center">
+                    <div>
+                        <h1 className="text-xl font-bold uppercase tracking-wide text-slate-900">
+                            MADINA SUPPORT
+                        </h1>
+
+                        <p className="mt-4 text-xs font-bold text-slate-500">
+                            ASSET TRACKING REPORT
+                        </p>
+
+                        <p className="mt-1 text-xs text-slate-500">
+                            Asset Information, Purchase Details & Assignment History
+                        </p>
+                    </div>
+
+                    <button
+                        type="button"
+                        onClick={() => window.print()}
+                        className="no-print inline-flex items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                        <Printer size={16} />
+                        Print Report
+                    </button>
+                </header>
+
+                {/* 01 Asset Information */}
+                <section className="report-section mt-6">
+                    <SectionTitle number="01" title="Asset Information" />
+
+                    <table className="report-table mt-2 w-full border-collapse text-sm">
+                        <tbody>
+                            <InfoRow label="Asset Name" value={asset.name} />
+                            <InfoRow label="Asset Code" value={asset.code} />
+                            <InfoRow label="Asset Slug" value={asset.slug} />
+                            <InfoRow label="Category" value={asset.category?.name} />
+                            <InfoRow label="Sub Category" value={asset.sub_category?.name} />
+                            <InfoRow label="Asset Group" value={asset.group?.name} />
+                            <InfoRow label="Brand" value={asset.brand} />
+                            <InfoRow label="Model" value={asset.model} />
+
+                            {asset.description && (
+                                <InfoRow
+                                    label="Description"
+                                    value={asset.description}
+                                />
+                            )}
+                        </tbody>
+                    </table>
+                </section>
+
+                {/* 02 Purchase Information */}
+                <section className="report-section mt-6">
+                    <SectionTitle number="02" title="Purchase Information" />
+
+                    <table className="report-table mt-2 w-full border-collapse text-sm">
+                        <tbody>
+                            <InfoRow
+                                label="Purchase Date"
+                                value={formatDate(asset.purchase_date)}
+                            />
+                            <InfoRow
+                                label="Supplier Name"
+                                value={asset.supplier_name}
+                            />
+                            <InfoRow
+                                label="Invoice Number"
+                                value={asset.invoice_number}
+                            />
+                            <InfoRow
+                                label="Purchase Price"
+                                value={asset.purchase_price}
+                            />
+                            <InfoRow
+                                label="Warranty Expiry Date"
+                                value={formatDate(asset.warranty_expiry_date)}
+                            />
+                        </tbody>
+                    </table>
+                </section>
+
+                {/* 03 Current Location and Status */}
+                <section className="report-section mt-6">
+                    <SectionTitle number="03" title="Current Location & Status" />
+
+                    <table className="report-table mt-2 w-full border-collapse text-sm">
+                        <tbody>
+                            <InfoRow
+                                label="Current Location / Assigned To"
+                                value={currentLocation}
+                            />
+
+                            <InfoRow
+                                label="Current Status"
+                                value={asset.status}
+                                status
+                            />
+
+                            <InfoRow
+                                label="Current Assignment Count"
+                                value={assignments.length}
+                            />
+                        </tbody>
+                    </table>
+
+                    {assignments.length > 0 && (
+                        <table className="report-table mt-3 w-full border-collapse text-sm">
+                            <thead>
+                                <tr className="report-subheading bg-slate-100">
+                                    <th className="border border-slate-300 px-3 py-2 text-left">
+                                        Assigned To
+                                    </th>
+                                    <th className="border border-slate-300 px-3 py-2 text-left">
+                                        Assignment Type
+                                    </th>
+                                    <th className="border border-slate-300 px-3 py-2 text-left">
+                                        Assigned Date
+                                    </th>
+                                    <th className="border border-slate-300 px-3 py-2 text-left">
+                                        Expected Return
+                                    </th>
+                                    <th className="border border-slate-300 px-3 py-2 text-left">
+                                        Position
+                                    </th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                {assignments.map(item => (
+                                    <tr key={item.id}>
+                                        <td className="border border-slate-300 px-3 py-2">
+                                            {show(
+                                                item.assigned_to_name ||
+                                                item.assigned_to?.name ||
+                                                item.vehicle?.name
+                                            )}
+                                        </td>
+
+                                        <td className="border border-slate-300 px-3 py-2">
+                                            {formatAssignmentType(
+                                                item.assignment_type ||
+                                                item.assigned_to_type ||
+                                                item.assigned_to?.type
+                                            )}
+                                        </td>
+
+                                        <td className="border border-slate-300 px-3 py-2">
+                                            {formatDate(item.assigned_date)}
+                                        </td>
+
+                                        <td className="border border-slate-300 px-3 py-2">
+                                            {formatDate(item.expected_return_date)}
+                                        </td>
+
+                                        <td className="border border-slate-300 px-3 py-2">
+                                            {show(item.position)}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    )}
+
+                    {assignments.length === 0 && (
+                        <p className="mt-3 border border-slate-300 px-3 py-3 text-sm text-slate-500">
+                            This asset currently has no active assignment.
+                        </p>
+                    )}
+                </section>
+
+                {/* 04 Assignment History */}
+                <section className="report-section mt-6">
+                    <SectionTitle number="04" title="Assignment History" />
+
+                    <p className="mt-1 text-xs text-slate-500">
+                        Chronological record of asset assignments and returns.
+                    </p>
+
+                    <div className="mt-3 overflow-x-auto">
+                        <table className="report-table w-full border-collapse text-xs">
+                            <thead>
+                                <tr className="report-subheading bg-slate-100">
+                                    <th className="whitespace-nowrap border border-slate-300 px-2 py-2 text-left">
+                                        SL
+                                    </th>
+                                    <th className="whitespace-nowrap border border-slate-300 px-2 py-2 text-left">
+                                        Date
+                                    </th>
+                                    <th className="border border-slate-300 px-2 py-2 text-left">
+                                        Activity
+                                    </th>
+                                    <th className="border border-slate-300 px-2 py-2 text-left">
+                                        Assigned To / Location
+                                    </th>
+                                    <th className="border border-slate-300 px-2 py-2 text-left">
+                                        Details
+                                    </th>
+                                    <th className="border border-slate-300 px-2 py-2 text-left">
+                                        Reference
+                                    </th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                {history.length === 0 ? (
+                                    <tr>
+                                        <td
+                                            colSpan={6}
+                                            className="border border-slate-300 px-3 py-5 text-center text-slate-500"
+                                        >
+                                            No assignment history available.
+                                        </td>
+                                    </tr>
+                                ) : (
+                                    history.map((event, index) => (
+                                        <HistoryRow
+                                            key={event.id}
+                                            index={index}
+                                            event={event}
+                                        />
+                                    ))
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                {/* Footer */}
+                <footer className="report-footer mt-8 flex flex-col justify-between gap-2 border-t border-slate-300 pt-3 text-xs text-slate-500 sm:flex-row">
+                    <span className="font-semibold">MADINA MARITIME</span>
+                    <span>Generated from Asset Management System</span>
+                </footer>
+
+                <div className="no-print mt-5 text-center text-xs text-slate-400">
+                    Public Asset Tracking Report
+                </div>
+            </div>
+        </main>
+    );
+}
+
+function SectionTitle({
+    number,
+    title,
+}: {
+    number: string;
+    title: string;
+}) {
+    return (
+        <div className="flex items-center gap-3 border-b border-slate-300 pb-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded bg-slate-800 text-xs font-bold text-white">
+                {number}
+            </span>
+
+            <h3 className="text-sm font-bold uppercase tracking-wide text-slate-800">
+                {title}
+            </h3>
         </div>
-    </main>;
+    );
+}
+
+function InfoRow({
+    label,
+    value,
+    status = false,
+}: {
+    label: string;
+    value?: string | number | null;
+    status?: boolean;
+}) {
+    return (
+        <tr>
+            <th className="w-[38%] border border-slate-300 bg-slate-50 px-3 py-2 text-left text-xs font-semibold text-slate-600 sm:w-[30%]">
+                {label}
+            </th>
+
+            <td className="border border-slate-300 px-3 py-2 text-sm font-medium text-slate-800">
+                {status ? (
+                    <span
+                        className={`report-status inline-flex rounded px-2 py-1 text-xs font-bold ${statusClass(String(value || ""))}`}
+                    >
+                        {show(value)}
+                    </span>
+                ) : (
+                    show(value)
+                )}
+            </td>
+        </tr>
+    );
+}
+
+function HistoryRow({
+    index,
+    event,
+}: {
+    index: number;
+    event: AssetHistoryEvent;
+}) {
+    const assignedTo = event.assigned_to?.name || "—";
+    const assignedType = event.assigned_to?.type || "";
+
+    const isAssigned = event.event_type === "assigned";
+    const isReturned = event.event_type === "returned";
+
+    const activity = isAssigned
+    ? "Assigned To"
+    : isReturned
+        ? "Returned From"
+        : event.event_title;
+
+    const details = [
+        event.description,
+        event.details?.return_condition
+            ? `Return Condition: ${event.details.return_condition}`
+            : null,
+        event.field_values
+            ? Object.entries(event.field_values)
+                .map(([key, value]) =>
+                    `${key.replace(/_/g, " ")}: ${String(value)}`
+                )
+                .join(" | ")
+            : null,
+    ]
+        .filter(Boolean)
+        .join(" | ");
+
+    return (
+        <tr>
+            <td className="border border-slate-300 px-2 py-2 text-center">
+                {index + 1}
+            </td>
+
+            <td className="whitespace-nowrap border border-slate-300 px-2 py-2">
+                {formatDate(event.event_date)}
+            </td>
+
+            <td className="border border-slate-300 px-2 py-2 font-semibold">
+                {activity}
+            </td>
+
+            <td className="border border-slate-300 px-2 py-2">
+                {assignedTo}
+
+                {assignedType && (
+                    <span className="block text-[10px] text-slate-500">
+                        {formatAssignmentType(assignedType)}
+                    </span>
+                )}
+            </td>
+
+            <td className="border border-slate-300 px-2 py-2">
+                {details || "—"}
+            </td>
+
+            <td className="border border-slate-300 px-2 py-2">
+                {event.details?.assignment_code || "—"}
+            </td>
+        </tr>
+    );
 }

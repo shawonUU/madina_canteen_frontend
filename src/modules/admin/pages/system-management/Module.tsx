@@ -232,7 +232,7 @@ export default function Module() {
                             </h2>
 
                             <p className="text-gray-500 mt-1">
-                                Manage ERP modules and their configurations.
+                                Manage modules and their configurations.
                             </p>
                         </div>
 
@@ -274,7 +274,7 @@ export default function Module() {
                             </h3>
 
                             <p className="text-sm text-gray-400 mt-1">
-                                All available ERP modules
+                                All available modules
                             </p>
                         </div>
 
@@ -466,7 +466,7 @@ export default function Module() {
                                     <p className="text-xs text-gray-400 mt-0.5">
                                         {editingId
                                             ? "Update module information"
-                                            : "Add a new ERP module"}
+                                            : "Add a new module"}
                                     </p>
                                 </div>
                             </div>

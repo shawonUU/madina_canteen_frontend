@@ -68,7 +68,7 @@ export default function AssetCodeScannerPage() {
                 <h3 className="font-bold text-slate-800">Open Tracking URL Manually</h3>
                 <p className="mt-1 text-xs text-slate-500">If camera scanning is unavailable, paste or enter the public asset URL.</p>
                 <form className="mt-3 flex flex-col gap-2 sm:flex-row" onSubmit={e=>{e.preventDefault();openResult(manual);}}>
-                    <input value={manual} onChange={e=>setManual(e.target.value)} className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-indigo-400" placeholder="https://support.madinameritime.com/asset-tracking/..."/>
+                    <input value={manual} onChange={e=>setManual(e.target.value)} className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-indigo-400" placeholder="https://support.madinamaritime.com/asset-tracking/..."/>
                     <button className="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white">Open History</button>
                 </form>
             </section>
