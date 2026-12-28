@@ -4,6 +4,7 @@ import AssetSubCategories from "../asset-management/pages/AssetSubCategories";
 import AssetGroups from "../asset-management/pages/AssetGroups";
 import AssignmentTypes from "../asset-management/pages/AssignmentTypes";
 import Assets from "../asset-management/pages/Assets";
+import ComponentAndPositions from "../asset-management/pages/AssetAssignments";
 import AssetAssignments from "../asset-management/pages/AssetAssignments";
 import AssetReturns from "../asset-management/pages/AssetReturns";
 import AssetCodeScanner from "../asset-management/pages/AssetCodeScanner";
@@ -34,6 +35,11 @@ const assetManagementRoutes = [
         path: "/asset-management/configurations/asset-list",
         element: <ProtectedRoute roles={["admin"]}><Assets /></ProtectedRoute>,
     },
+    {
+        path: "/asset-management/configurations/component-and-position",
+        element: <ProtectedRoute roles={["admin"]}><ComponentAndPositions /></ProtectedRoute>,
+    },
+    
     {
         path: "/asset-management/asset-assignments",
         element: <ProtectedRoute roles={["admin"]}><AssetAssignments /></ProtectedRoute>,

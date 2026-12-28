@@ -322,11 +322,11 @@ export default function AssetsPage() {
 
         .code-image {
             position: absolute;
-            top: 0.5in !important;
-            left: 0.5in !important;
+            top: 0.2in !important;
+            left: 0.25in !important;
             display: block;
-            width: 2in !important;
-            height: 2in !important;
+            width: 2.5in !important;
+            height: 2.5in !important;
             margin: 0;
             padding: 0;
             object-fit: contain;
@@ -344,7 +344,7 @@ export default function AssetsPage() {
             align-items: center;
             justify-content: center;
             text-align: center;
-            font-size: 6pt;
+            font-size: 8pt;
             line-height: 1.1;
             font-weight: bold;
             overflow-wrap: anywhere;
@@ -370,10 +370,10 @@ export default function AssetsPage() {
             }
 
             .code-image {
-                width: 2in !important;
-                height: 2in !important;
-                top: 0.5in !important;
-                left: 0.5in !important;
+                width: 2.5in !important;
+                height: 2.5in !important;
+                top: 0.2in !important;
+                left: 0.25in !important;
             }
         }
     </style>

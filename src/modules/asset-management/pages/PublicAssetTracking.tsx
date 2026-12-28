@@ -215,7 +215,7 @@ export default function PublicAssetTrackingPage() {
                 <header className="report-heading flex flex-col justify-between gap-4 border-b-2 border-slate-800 pb-5 sm:flex-row sm:items-center">
                     <div>
                         <h1 className="text-xl font-bold uppercase tracking-wide text-slate-900">
-                            MADINA SUPPORT
+                            MADINA MARITIME
                         </h1>
 
                         <p className="mt-4 text-xs font-bold text-slate-500">

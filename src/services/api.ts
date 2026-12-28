@@ -14,11 +14,26 @@ api.interceptors.request.use(config => {
     if (childMenuId != null) config.headers["X-Child-Menu-Id"] = String(childMenuId);
     return config;
 });
-api.interceptors.response.use(response => response, error => {
-    if (error.response?.status === 401 && !error.config?.url?.includes("/auth/login")) {
-        clearAuth();
-        if (window.location.pathname !== "/login") window.location.assign("/login");
+
+api.interceptors.response.use(
+    response => response,
+    error => {
+        const isPublicTracking = window.location.pathname.startsWith("/asset-tracking/");
+
+        if (
+            error.response?.status === 401 &&
+            !error.config?.url?.includes("/auth/login") &&
+            !isPublicTracking
+        ) {
+            clearAuth();
+
+            if (window.location.pathname !== "/login") {
+                window.location.assign("/login");
+            }
+        }
+
+        return Promise.reject(error);
     }
-    return Promise.reject(error);
-});
+);
+
 export default api;
