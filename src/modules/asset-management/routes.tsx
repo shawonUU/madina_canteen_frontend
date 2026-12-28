@@ -4,7 +4,7 @@ import AssetSubCategories from "../asset-management/pages/AssetSubCategories";
 import AssetGroups from "../asset-management/pages/AssetGroups";
 import AssignmentTypes from "../asset-management/pages/AssignmentTypes";
 import Assets from "../asset-management/pages/Assets";
-import ComponentAndPositions from "../asset-management/pages/AssetAssignments";
+import ComponentAndPositions from "../asset-management/pages/ComponentPositions";
 import AssetAssignments from "../asset-management/pages/AssetAssignments";
 import AssetReturns from "../asset-management/pages/AssetReturns";
 import AssetCodeScanner from "../asset-management/pages/AssetCodeScanner";
