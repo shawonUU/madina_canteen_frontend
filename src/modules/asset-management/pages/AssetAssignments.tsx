@@ -227,13 +227,6 @@ const assignmentTypes = [
     // "Project Assignment",
 ];
 
-const positions = [
-    "Front-Left",
-    "Front-Right",
-    "Rear-Left",
-    "Rear-Right",
-];
-
 const initial = {
     asset_id: "",
     assignment_type: "Employee Assignment",
@@ -241,10 +234,20 @@ const initial = {
     department_id: "",
     assigned_to_asset_id: "",
     project_id: "",
-    position: "",
+    component_position_id: "",
     assigned_date: todayISO(),
     expected_return_date: "",
     assignment_remarks: "",
+};
+
+type ComponentPosition = {
+    id: number;
+    code: string;
+    name: string;
+    category_id?: number | null;
+    sub_category_id?: number | null;
+    group_id?: number | null;
+    asset_id?: number | null;
 };
 
 type AssetFilter = {
@@ -278,6 +281,7 @@ export default function AssetAssignmentsPage() {
 
     const [categories, setCategories] = useState<any[]>([]);
     const [subCategories, setSubCategories] = useState<any[]>([]);
+    const [componentPositions, setComponentPositions] = useState<ComponentPosition[]>([]);
 
     const [assetFilter, setAssetFilter] = useState<AssetFilter>({
         ...emptyFilter,
@@ -308,14 +312,126 @@ export default function AssetAssignmentsPage() {
     const isProject =
         form.assignment_type === "Project Assignment";
 
+    const selectedTargetAsset = targetAssets.find(
+        (asset) => asset.id === Number(form.assigned_to_asset_id)
+    );
+
+    const availableComponentPositions = useMemo(() => {
+        const categoryId = targetFilter.category_id
+            ? Number(targetFilter.category_id)
+            : selectedTargetAsset?.category_id ?? null;
+
+        const subCategoryId = targetFilter.sub_category_id
+            ? Number(targetFilter.sub_category_id)
+            : selectedTargetAsset?.sub_category_id ?? null;
+
+        const targetGroupId = selectedTargetAsset?.group_id ?? null;
+        const targetAssetId = selectedTargetAsset?.id ?? null;
+
+        const hasFilter = Boolean(
+            targetAssetId || categoryId || subCategoryId
+        );
+
+        if (!hasFilter) {
+            return componentPositions;
+        }
+
+        return componentPositions.filter((position) => {
+            const positionAssetId = position.asset_id ?? null;
+            const positionCategoryId = position.category_id ?? null;
+            const positionSubCategoryId = position.sub_category_id ?? null;
+            const positionGroupId = position.group_id ?? null;
+
+            const subCategory = subCategories.find(
+                (item) => Number(item.id) === Number(positionSubCategoryId)
+            );
+
+            const positionParentCategoryId =
+                positionCategoryId ??
+                (subCategory?.asset_category_id
+                    ? Number(subCategory.asset_category_id)
+                    : null);
+
+            const isGlobal =
+                !positionAssetId &&
+                !positionCategoryId &&
+                !positionSubCategoryId &&
+                !positionGroupId;
+
+            if (isGlobal) {
+                return true;
+            }
+
+            if (targetAssetId && positionAssetId) {
+                return positionAssetId === targetAssetId;
+            }
+
+            if (positionAssetId) {
+                return false;
+            }
+
+            if (targetAssetId) {
+                const categoryMatches =
+                    !positionParentCategoryId ||
+                    positionParentCategoryId === selectedTargetAsset?.category_id;
+
+                const subCategoryMatches =
+                    !positionSubCategoryId ||
+                    positionSubCategoryId === selectedTargetAsset?.sub_category_id;
+
+                const groupMatches =
+                    !positionGroupId ||
+                    positionGroupId === targetGroupId;
+
+                return (
+                    categoryMatches &&
+                    subCategoryMatches &&
+                    groupMatches
+                );
+            }
+
+            const categoryMatches =
+                !categoryId ||
+                !positionParentCategoryId ||
+                positionParentCategoryId === categoryId;
+
+            const subCategoryMatches =
+                !subCategoryId ||
+                !positionSubCategoryId ||
+                positionSubCategoryId === subCategoryId;
+
+            return categoryMatches && subCategoryMatches;
+        });
+    }, [
+        componentPositions,
+        subCategories,
+        targetFilter.category_id,
+        targetFilter.sub_category_id,
+        selectedTargetAsset?.id,
+        selectedTargetAsset?.category_id,
+        selectedTargetAsset?.sub_category_id,
+        selectedTargetAsset?.group_id,
+    ]);
+
+    const componentPositionOptions: Option[] = availableComponentPositions.map(
+        (position) => ({
+            value: String(position.id),
+            label: `${position.code} - ${position.name}`,
+            keywords: `${position.code} ${position.name}`,
+        })
+    );
+
     const loadConfigurations = async () => {
         try {
-            const [categoryResponse, subCategoryResponse] =
+            const [categoryResponse, subCategoryResponse, componentPositionResponse] =
                 await Promise.all([
                     api.get("/asset-management/asset-categories", {
                         params: { per_page: 500 },
                     }),
                     api.get("/asset-management/asset-sub-categories", {
+                        params: { per_page: 1000 },
+                    }),
+                    api.get("/asset-management/component-positions", {
                         params: { per_page: 1000 },
                     }),
                 ]);
@@ -326,6 +442,10 @@ export default function AssetAssignmentsPage() {
 
             setSubCategories(
                 extractArray<any>(subCategoryResponse.data)
+            );
+
+            setComponentPositions(
+                extractArray<ComponentPosition>(componentPositionResponse.data)
             );
         } catch (error) {
             console.error(
@@ -558,6 +678,7 @@ export default function AssetAssignmentsPage() {
             setForm((previous) => ({
                 ...previous,
                 assigned_to_asset_id: "",
+                component_position_id: "",
             }));
         }
     };
@@ -570,7 +691,7 @@ export default function AssetAssignmentsPage() {
             department_id: "",
             assigned_to_asset_id: "",
             project_id: "",
-            position: "",
+            component_position_id: ""
         }));
     };
 
@@ -607,10 +728,11 @@ export default function AssetAssignmentsPage() {
                             ? Number(form.project_id)
                             : null,
 
-                    position:
-                        isAssetToAsset && form.position
-                            ? form.position
+                    component_position_id:
+                        isAssetToAsset && form.component_position_id
+                            ? Number(form.component_position_id)
                             : null,
+                    component_position: null,
 
                     assigned_date: form.assigned_date,
 
@@ -641,6 +763,23 @@ export default function AssetAssignmentsPage() {
         } finally {
             setSaving(false);
         }
+    };
+
+    const getComponentPositionLabel = (row: any): string => {
+        const position =
+            row.component_position || row.componentPosition;
+
+        if (typeof position === "string") {
+            return position || "—";
+        }
+
+        if (position && typeof position === "object") {
+            return [position.code, position.name]
+                .filter(Boolean)
+                .join(" - ") || "—";
+        }
+
+        return "—";
     };
 
     const getAssignedTo = (row: any) => {
@@ -765,12 +904,13 @@ export default function AssetAssignmentsPage() {
                                 ...previous,
                                 ...(isTarget
                                     ? {
-                                          assigned_to_asset_id:
-                                              value,
+                                          assigned_to_asset_id: value,
+                                          component_position_id: "",
                                       }
                                     : {
                                           asset_id: value,
                                           assigned_to_asset_id: "",
+                                          component_position_id: "",
                                       }),
                             }))
                         }
@@ -806,13 +946,13 @@ export default function AssetAssignmentsPage() {
                                     ...previous,
                                     ...(isTarget
                                         ? {
-                                              assigned_to_asset_id:
-                                                  "",
+                                              assigned_to_asset_id: "",
+                                              component_position_id: "",
                                           }
                                         : {
                                               asset_id: "",
-                                              assigned_to_asset_id:
-                                                  "",
+                                              assigned_to_asset_id: "",
+                                              component_position_id: "",
                                           }),
                                 }));
                             }}
@@ -951,7 +1091,7 @@ export default function AssetAssignmentsPage() {
                                             </td>
 
                                             <td className="px-4 py-3">
-                                                {row.position || "—"}
+                                                {getComponentPositionLabel(row)}
                                             </td>
 
                                             <td className="px-4 py-3">
@@ -1145,25 +1285,29 @@ export default function AssetAssignmentsPage() {
 
                                 <div>
                                     <label className={labelClass}>
-                                        Position
+                                        Component Position
                                     </label>
 
                                     <SearchableSelect
-                                        value={form.position}
-                                        options={positions.map(
-                                            (position) => ({
-                                                value: position,
-                                                label: position,
-                                            })
-                                        )}
-                                        placeholder="Select position"
+                                        value={form.component_position_id}
+                                        options={componentPositionOptions}
+                                        placeholder={
+                                            componentPositionOptions.length
+                                                ? "Select component position"
+                                                : "No matching component position"
+                                        }
+                                        disabled={!componentPositionOptions.length}
                                         onChange={(value) =>
-                                            setForm({
-                                                ...form,
-                                                position: value,
-                                            })
+                                            setForm((previous) => ({
+                                                ...previous,
+                                                component_position_id: value,
+                                            }))
                                         }
                                     />
+
+                                    <p className="mt-1 text-[11px] text-slate-500">
+                                        {componentPositionOptions.length} matching component position(s)
+                                    </p>
                                 </div>
                             </>
                         )}

@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Edit, Layers, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import api from "../../../services/api";
 import AssetPageLayout from "../components/AssetPageLayout";
@@ -10,7 +10,12 @@ import {
     inputClass,
     labelClass,
 } from "../helpers";
-import type { Asset } from "../types";
+import type {
+    Asset,
+    AssetCategory,
+    AssetSubCategory,
+    AssetGroup,
+} from "../types";
 
 interface ComponentPosition {
     id: number;
@@ -20,19 +25,25 @@ interface ComponentPosition {
     sub_category_id: number | null;
     group_id: number | null;
     asset_id: number | null;
-    category?: { id: number; name: string } | null;
-    sub_category?: { id: number; name: string } | null;
-    group?: { id: number; name: string } | null;
+    category?: AssetCategory | null;
+    sub_category?: AssetSubCategory | null;
+    group?: AssetGroup | null;
     asset?: Asset | null;
 }
 
 const blank = {
     name: "",
+    category_id: "",
+    sub_category_id: "",
+    group_id: "",
     asset_id: "",
 };
 
 export default function ComponentPositionPage() {
     const [positions, setPositions] = useState<ComponentPosition[]>([]);
+    const [categories, setCategories] = useState<AssetCategory[]>([]);
+    const [subCategories, setSubCategories] = useState<AssetSubCategory[]>([]);
+    const [groups, setGroups] = useState<AssetGroup[]>([]);
     const [assets, setAssets] = useState<Asset[]>([]);
 
     const [loading, setLoading] = useState(false);
@@ -44,17 +55,120 @@ export default function ComponentPositionPage() {
     const [editId, setEditId] = useState<number | null>(null);
     const [form, setForm] = useState({ ...blank });
 
-    const selectedAsset = assets.find(
-        asset => String(asset.id) === form.asset_id
+    const selectedAsset = useMemo(
+        () => assets.find(asset => String(asset.id) === form.asset_id),
+        [assets, form.asset_id]
     );
+
+    const availableAssets = useMemo(() => {
+        if (form.group_id) {
+            return assets.filter(
+                asset => String(asset.group_id) === form.group_id
+            );
+        }
+
+        if (form.sub_category_id) {
+            return assets.filter(
+                asset => String(asset.sub_category_id) === form.sub_category_id
+            );
+        }
+
+        if (form.category_id) {
+            return assets.filter(
+                asset => String(asset.category_id) === form.category_id
+            );
+        }
+
+        return assets;
+    }, [
+        assets,
+        form.category_id,
+        form.sub_category_id,
+        form.group_id,
+    ]);
+
+    const loadCategories = async () => {
+        try {
+            const response = await api.get(
+                "/asset-management/asset-categories",
+                {
+                    params: { per_page: 200, is_active: 1 },
+                }
+            );
+
+            setCategories(extractArray<AssetCategory>(response.data));
+        } catch (error) {
+            console.error(error);
+            setCategories([]);
+        }
+    };
+
+    const loadSubCategories = async (categoryId: string) => {
+        if (!categoryId) {
+            setSubCategories([]);
+            return [];
+        }
+
+        try {
+            const response = await api.get(
+                "/asset-management/asset-sub-categories",
+                {
+                    params: {
+                        per_page: 200,
+                        asset_category_id: categoryId,
+                        is_active: 1,
+                    },
+                }
+            );
+
+            const data = extractArray<AssetSubCategory>(response.data);
+            setSubCategories(data);
+            return data;
+        } catch (error) {
+            console.error(error);
+            setSubCategories([]);
+            return [];
+        }
+    };
+
+    const loadGroups = async (subCategoryId: string) => {
+        if (!subCategoryId) {
+            setGroups([]);
+            return [];
+        }
+
+        try {
+            const response = await api.get(
+                "/asset-management/asset-groups",
+                {
+                    params: {
+                        per_page: 200,
+                        asset_sub_category_id: subCategoryId,
+                        is_active: 1,
+                    },
+                }
+            );
+
+            const data = extractArray<AssetGroup>(response.data);
+            setGroups(data);
+            return data;
+        } catch (error) {
+            console.error(error);
+            setGroups([]);
+            return [];
+        }
+    };
 
     const loadAssets = async () => {
         try {
-            const response = await api.get("/asset-management/assets", {
-                params: {
-                    per_page: 500,
-                },
-            });
+            const response = await api.get(
+                "/asset-management/assets",
+                {
+                    params: {
+                        per_page: 500,
+                    },
+                }
+            );
 
             setAssets(extractArray<Asset>(response.data));
         } catch (error) {
@@ -90,6 +204,7 @@ export default function ComponentPositionPage() {
     };
 
     useEffect(() => {
+        loadCategories();
         loadAssets();
     }, []);
 
@@ -101,20 +216,82 @@ export default function ComponentPositionPage() {
     const openCreate = () => {
         setEditId(null);
         setForm({ ...blank });
+        setSubCategories([]);
+        setGroups([]);
         setModalOpen(true);
     };
 
-    const openEdit = (position: ComponentPosition) => {
+    const openEdit = async (position: ComponentPosition) => {
+        const categoryId = position.category_id
+            ? String(position.category_id)
+            : "";
+
+        const subCategoryId = position.sub_category_id
+            ? String(position.sub_category_id)
+            : "";
+
         setEditId(position.id);
 
         setForm({
             name: position.name || "",
+            category_id: categoryId,
+            sub_category_id: subCategoryId,
+            group_id: position.group_id
+                ? String(position.group_id)
+                : "",
             asset_id: position.asset_id
                 ? String(position.asset_id)
                 : "",
         });
 
+        setSubCategories([]);
+        setGroups([]);
+
+        if (categoryId) {
+            await loadSubCategories(categoryId);
+        }
+
+        if (subCategoryId) {
+            await loadGroups(subCategoryId);
+        }
+
         setModalOpen(true);
+    };
+
+    const handleCategoryChange = async (categoryId: string) => {
+        setForm({
+            ...form,
+            category_id: categoryId,
+            sub_category_id: "",
+            group_id: "",
+            asset_id: "",
+        });
+
+        setSubCategories([]);
+        setGroups([]);
+
+        await loadSubCategories(categoryId);
+    };
+
+    const handleSubCategoryChange = async (subCategoryId: string) => {
+        setForm({
+            ...form,
+            sub_category_id: subCategoryId,
+            group_id: "",
+            asset_id: "",
+        });
+
+        setGroups([]);
+
+        await loadGroups(subCategoryId);
+    };
+
+    const handleGroupChange = (groupId: string) => {
+        setForm({
+            ...form,
+            group_id: groupId,
+            asset_id: "",
+        });
     };
 
     const submit = async (event: React.FormEvent) => {
@@ -124,6 +301,15 @@ export default function ComponentPositionPage() {
 
         const payload = {
             name: form.name.trim(),
+            category_id: form.category_id
+                ? Number(form.category_id)
+                : null,
+            sub_category_id: form.sub_category_id
+                ? Number(form.sub_category_id)
+                : null,
+            group_id: form.group_id
+                ? Number(form.group_id)
+                : null,
             asset_id: form.asset_id
                 ? Number(form.asset_id)
                 : null,
@@ -180,8 +366,8 @@ export default function ComponentPositionPage() {
 
     return (
         <AssetPageLayout
-            title="Asset Components"
-            subtitle="Manage component positions for individual assets"
+            title="Component Positions"
+            subtitle="Manage component positions by asset category, group and individual asset"
             icon={Layers}
             action={
                 <button
@@ -189,7 +375,7 @@ export default function ComponentPositionPage() {
                     className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white sm:w-auto"
                 >
                     <Plus size={18} />
-                    Add Component
+                    Add Component Position
                 </button>
             }
         >
@@ -197,7 +383,7 @@ export default function ComponentPositionPage() {
                 <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                         <h2 className="font-black text-slate-800">
-                            Asset Components
+                            Component Positions
                         </h2>
                         <p className="text-xs text-slate-500">
                             {positions.length} record(s)
@@ -212,7 +398,7 @@ export default function ComponentPositionPage() {
                             />
                             <input
                                 className={`${inputClass} pl-9`}
-                                placeholder="Search components..."
+                                placeholder="Search component positions..."
                                 value={search}
                                 onChange={e => setSearch(e.target.value)}
                             />
@@ -225,10 +411,7 @@ export default function ComponentPositionPage() {
                         >
                             <option value="">All Assets</option>
                             {assets.map(asset => (
-                                <option
-                                    key={asset.id}
-                                    value={asset.id}
-                                >
+                                <option key={asset.id} value={asset.id}>
                                     {asset.name} ({asset.code})
                                 </option>
                             ))}
@@ -246,24 +429,24 @@ export default function ComponentPositionPage() {
 
                 {loading ? (
                     <div className="p-12 text-center text-slate-500">
-                        Loading components...
+                        Loading component positions...
                     </div>
                 ) : positions.length === 0 ? (
                     <div className="p-12 text-center text-slate-500">
-                        No components found.
+                        No component positions found.
                     </div>
                 ) : (
                     <div className="overflow-x-auto">
-                        <table className="w-full min-w-[950px] text-left text-sm">
+                        <table className="w-full min-w-[1000px] text-left text-sm">
                             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
                                 <tr>
                                     {[
-                                        "Component Code",
+                                        "Code",
                                         "Component Position",
-                                        "Asset",
                                         "Category",
                                         "Sub Category",
                                         "Group",
+                                        "Asset",
                                         "Actions",
                                     ].map(value => (
                                         <th
@@ -295,15 +478,6 @@ export default function ComponentPositionPage() {
                                         </td>
 
                                         <td className="px-4 py-3">
-                                            <div className="font-semibold text-slate-700">
-                                                {position.asset?.name || "—"}
-                                            </div>
-                                            <div className="text-xs text-slate-500">
-                                                {position.asset?.code || ""}
-                                            </div>
-                                        </td>
-
-                                        <td className="px-4 py-3">
                                             {position.category?.name || "—"}
                                         </td>
 
@@ -313,6 +487,15 @@ export default function ComponentPositionPage() {
 
                                         <td className="px-4 py-3">
                                             {position.group?.name || "—"}
+                                        </td>
+
+                                        <td className="px-4 py-3">
+                                            <div className="font-semibold text-slate-700">
+                                                {position.asset?.name || "—"}
+                                            </div>
+                                            <div className="text-xs text-slate-500">
+                                                {position.asset?.code || ""}
+                                            </div>
                                         </td>
 
                                         <td className="px-4 py-3">
@@ -346,13 +529,13 @@ export default function ComponentPositionPage() {
                 <AssetModal
                     title={
                         editId
-                            ? "Update Asset Component"
-                            : "Create Asset Component"
+                            ? "Update Component Position"
+                            : "Create Component Position"
                     }
-                    subtitle="Select an asset and define its component position."
+                    subtitle="Select category, sub category, group and asset to define a component position."
                     icon={Layers}
                     onClose={() => !saving && setModalOpen(false)}
-                    maxWidth="max-w-2xl"
+                    maxWidth="max-w-4xl"
                     footer={
                         <>
                             <button
@@ -372,8 +555,8 @@ export default function ComponentPositionPage() {
                                 {saving
                                     ? "Saving..."
                                     : editId
-                                        ? "Update Component"
-                                        : "Save Component"}
+                                        ? "Update Component Position"
+                                        : "Save Component Position"}
                             </button>
                         </>
                     }
@@ -381,15 +564,87 @@ export default function ComponentPositionPage() {
                     <form
                         id="component-position-form"
                         onSubmit={submit}
-                        className="grid gap-4 sm:grid-cols-2"
+                        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
                     >
-                        <div className="sm:col-span-2">
+                        <div>
                             <label className={labelClass}>
-                                Select Asset *
+                                Category
                             </label>
-
                             <select
-                                required
+                                className={inputClass}
+                                value={form.category_id}
+                                onChange={e =>
+                                    handleCategoryChange(e.target.value)
+                                }
+                            >
+                                <option value="">Select Category</option>
+
+                                {categories.map(category => (
+                                    <option
+                                        key={category.id}
+                                        value={category.id}
+                                    >
+                                        {category.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div>
+                            <label className={labelClass}>
+                                Sub Category
+                            </label>
+                            <select
+                                className={inputClass}
+                                value={form.sub_category_id}
+                                disabled={!form.category_id}
+                                onChange={e =>
+                                    handleSubCategoryChange(e.target.value)
+                                }
+                            >
+                                <option value="">Select Sub Category</option>
+
+                                {subCategories.map(subCategory => (
+                                    <option
+                                        key={subCategory.id}
+                                        value={subCategory.id}
+                                    >
+                                        {subCategory.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div>
+                            <label className={labelClass}>
+                                Asset Group
+                            </label>
+                            <select
+                                className={inputClass}
+                                value={form.group_id}
+                                disabled={!form.sub_category_id}
+                                onChange={e =>
+                                    handleGroupChange(e.target.value)
+                                }
+                            >
+                                <option value="">Select Group</option>
+
+                                {groups.map(group => (
+                                    <option
+                                        key={group.id}
+                                        value={group.id}
+                                    >
+                                        {group.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div className="sm:col-span-2 lg:col-span-3">
+                            <label className={labelClass}>
+                                Asset
+                            </label>
+                            <select
                                 className={inputClass}
                                 value={form.asset_id}
                                 onChange={e =>
@@ -401,7 +656,7 @@ export default function ComponentPositionPage() {
                             >
                                 <option value="">Select Asset</option>
 
-                                {assets.map(asset => (
+                                {availableAssets.map(asset => (
                                     <option
                                         key={asset.id}
                                         value={asset.id}
@@ -410,15 +665,25 @@ export default function ComponentPositionPage() {
                                     </option>
                                 ))}
                             </select>
+
+                            <p className="mt-1 text-xs text-slate-500">
+                                {form.group_id
+                                    ? "Showing assets under the selected group."
+                                    : form.sub_category_id
+                                        ? "Showing assets under the selected sub category."
+                                        : form.category_id
+                                            ? "Showing assets under the selected category."
+                                            : "Showing all available assets."}
+                            </p>
                         </div>
 
                         {selectedAsset && (
-                            <div className="sm:col-span-2 rounded-xl border border-indigo-100 bg-indigo-50/60 p-4">
+                            <div className="sm:col-span-2 lg:col-span-3 rounded-xl border border-indigo-100 bg-indigo-50/60 p-4">
                                 <h3 className="mb-3 text-sm font-bold text-slate-800">
                                     Selected Asset Information
                                 </h3>
 
-                                <div className="grid gap-3 text-sm sm:grid-cols-2">
+                                <div className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
                                     <div>
                                         <p className="text-xs text-slate-500">
                                             Asset Name
@@ -439,35 +704,17 @@ export default function ComponentPositionPage() {
 
                                     <div>
                                         <p className="text-xs text-slate-500">
-                                            Category
+                                            Serial Number
                                         </p>
                                         <p className="font-semibold text-slate-800">
-                                            {selectedAsset.category?.name || "—"}
-                                        </p>
-                                    </div>
-
-                                    <div>
-                                        <p className="text-xs text-slate-500">
-                                            Sub Category
-                                        </p>
-                                        <p className="font-semibold text-slate-800">
-                                            {selectedAsset.sub_category?.name || "—"}
-                                        </p>
-                                    </div>
-
-                                    <div>
-                                        <p className="text-xs text-slate-500">
-                                            Group
-                                        </p>
-                                        <p className="font-semibold text-slate-800">
-                                            {selectedAsset.group?.name || "—"}
+                                            {selectedAsset.serial_number || "—"}
                                         </p>
                                     </div>
                                 </div>
                             </div>
                         )}
 
-                        <div className="sm:col-span-2">
+                        <div className="sm:col-span-2 lg:col-span-3">
                             <label className={labelClass}>
                                 Component Position Name *
                             </label>
@@ -484,8 +731,9 @@ export default function ComponentPositionPage() {
                                     })
                                 }
                             />
+
                             <p className="mt-1 text-xs text-slate-500">
-                                Example: Front Left, Front Right, Rear Axle 1 - Left Outer.
+                                Example: Front Left, Front Right, Rear Axle 1 - Left Outer, Rear Axle 1 - Right Inner.
                             </p>
                         </div>
                     </form>

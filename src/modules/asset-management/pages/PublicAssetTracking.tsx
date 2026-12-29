@@ -17,6 +17,9 @@ interface TrackingData {
         assignment_type?: string;
         assigned_date: string;
         expected_return_date?: string | null;
+        component_position?: string | { id?: number; code?: string | null; name?: string | null } | null;
+        componentPosition?: { id?: number; code?: string | null; name?: string | null } | null;
+        component_position_id?: number | null;
         position?: string | null;
         assigned_to_type?: string;
         assigned_to_id?: number | null;
@@ -40,6 +43,38 @@ const show = (value?: string | number | null) =>
     value === null || value === undefined || value === ""
         ? "—"
         : String(value);
+
+const formatComponentPosition = (value: unknown): string => {
+    if (value === null || value === undefined || value === "") return "—";
+
+    if (typeof value === "string" || typeof value === "number") {
+        return String(value);
+    }
+
+    if (typeof value === "object") {
+        const position = value as {
+            code?: string | null;
+            name?: string | null;
+        };
+        const code = position.code?.trim();
+        const name = position.name?.trim();
+
+        if (code && name) return `${code} - ${name}`;
+        if (name) return name;
+        if (code) return code;
+    }
+
+    return "—";
+};
+
+const getComponentPosition = (...values: unknown[]): string => {
+    for (const value of values) {
+        const formatted = formatComponentPosition(value);
+        if (formatted !== "—") return formatted;
+    }
+
+    return "—";
+};
 
 const formatAssignmentType = (value?: string | null) => {
     if (!value) return "—";
@@ -333,7 +368,7 @@ export default function PublicAssetTrackingPage() {
                                         Expected Return
                                     </th>
                                     <th className="border border-slate-300 px-3 py-2 text-left">
-                                        Position
+                                        Component Position
                                     </th>
                                 </tr>
                             </thead>
@@ -366,7 +401,11 @@ export default function PublicAssetTrackingPage() {
                                         </td>
 
                                         <td className="border border-slate-300 px-3 py-2">
-                                            {show(item.position)}
+                                            {getComponentPosition(
+                                                item.component_position,
+                                                item.componentPosition,
+                                                item.position
+                                            )}
                                         </td>
                                     </tr>
                                 ))}
@@ -406,6 +445,9 @@ export default function PublicAssetTrackingPage() {
                                         Assigned To / Location
                                     </th>
                                     <th className="border border-slate-300 px-2 py-2 text-left">
+                                        Component Position
+                                    </th>
+                                    <th className="border border-slate-300 px-2 py-2 text-left">
                                         Details
                                     </th>
                                     <th className="border border-slate-300 px-2 py-2 text-left">
@@ -418,7 +460,7 @@ export default function PublicAssetTrackingPage() {
                                 {history.length === 0 ? (
                                     <tr>
                                         <td
-                                            colSpan={6}
+                                            colSpan={7}
                                             className="border border-slate-300 px-3 py-5 text-center text-slate-500"
                                         >
                                             No assignment history available.
@@ -516,20 +558,51 @@ function HistoryRow({
     const isReturned = event.event_type === "returned";
 
     const activity = isAssigned
-    ? "Assigned To"
-    : isReturned
-        ? "Returned From"
-        : event.event_title;
+        ? "Assigned To"
+        : isReturned
+            ? "Returned From"
+            : event.event_title;
+
+    const eventData = event as unknown as Record<string, unknown>;
+    const eventDetails = (
+        eventData.details && typeof eventData.details === "object"
+            ? eventData.details
+            : {}
+    ) as Record<string, unknown>;
+    const fieldValues = (
+        eventData.field_values && typeof eventData.field_values === "object"
+            ? eventData.field_values
+            : {}
+    ) as Record<string, unknown>;
+
+    const componentPosition = getComponentPosition(
+        eventData.component_position,
+        eventData.componentPosition,
+        eventDetails.component_position,
+        eventDetails.componentPosition,
+        fieldValues.component_position,
+        fieldValues.componentPosition,
+        fieldValues.position
+    );
 
     const details = [
         event.description,
         event.details?.return_condition
             ? `Return Condition: ${event.details.return_condition}`
             : null,
-        event.field_values
-            ? Object.entries(event.field_values)
+        Object.keys(fieldValues).length
+            ? Object.entries(fieldValues)
+                .filter(([key]) => ![
+                    "component_position",
+                    "componentPosition",
+                    "position",
+                ].includes(key))
                 .map(([key, value]) =>
-                    `${key.replace(/_/g, " ")}: ${String(value)}`
+                    `${key.replace(/_/g, " ")}: ${
+                        value !== null && typeof value === "object"
+                            ? formatComponentPosition(value)
+                            : String(value)
+                    }`
                 )
                 .join(" | ")
             : null,
@@ -559,6 +632,10 @@ function HistoryRow({
                         {formatAssignmentType(assignedType)}
                     </span>
                 )}
+            </td>
+
+            <td className="border border-slate-300 px-2 py-2">
+                {componentPosition}
             </td>
 
             <td className="border border-slate-300 px-2 py-2">
