@@ -646,7 +646,7 @@ export default function AssetAssignmentsPage() {
             .filter((asset) => asset.id !== excludeId)
             .map((asset) => ({
                 value: String(asset.id),
-                label: `${asset.code} - ${asset.name}`,
+                label: `${asset.name}-${asset.code}`,
                 keywords: `${asset.code} ${asset.name} ${asset.status}`,
             }));
 
